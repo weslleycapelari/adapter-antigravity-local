@@ -90,6 +90,10 @@ export interface AntigravityRawConfigValues {
   effort?: string;
   /** Thinking effort alias captured from Paperclip Web UI. */
   thinkingEffort?: string;
+  /** Planner model ID or label for Orchestrator mode (passed via --settings). */
+  orchestratorPlanner?: string;
+  /** Executor model ID or label for Orchestrator mode (passed via --settings). */
+  orchestratorExecutor?: string;
   /** If true, auto-approves CLI tool execution permissions via --dangerously-skip-permissions. */
   dangerouslySkipPermissions?: boolean;
   /** Account profile identifier for multi-account pool routing (e.g., "account-1"). */
@@ -145,6 +149,10 @@ export interface AntigravityAdapterConfig {
   model: string;
   /** Reasoning effort level passed to the Antigravity CLI via --effort. */
   effort?: string;
+  /** Planner model ID or label for Orchestrator mode (passed via --settings '{"orchestrator":{"planner":...}}'). */
+  orchestratorPlanner?: string;
+  /** Executor model ID or label for Orchestrator mode (passed via --settings '{"orchestrator":{"executor":...}}'). */
+  orchestratorExecutor?: string;
   /** If true, passes --dangerously-skip-permissions to allow autonomous tool execution. Defaults to true. */
   dangerouslySkipPermissions?: boolean;
   /** Account profile identifier for multi-account pool routing (e.g., "account-1"). */

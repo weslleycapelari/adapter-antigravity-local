@@ -54,6 +54,10 @@ import {
 } from "@paperclipai/adapter-utils/execution-target";
 import { DEFAULT_ANTIGRAVITY_LOCAL_MODEL, resolveAntigravityModel } from "../index.js";
 import {
+  applyOrchestratorSettingsArgs,
+  isAntigravityOrchestratorModel,
+} from "./orchestrator.js";
+import {
   parseAntigravityStreamJson,
   createAntigravityStreamParser,
   isAntigravityRateLimited,
@@ -228,6 +232,8 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
     ...envConfig,
   });
   const effort = asString(config.effort, "").trim();
+  const orchestratorPlanner = asString(config.orchestratorPlanner, "").trim();
+  const orchestratorExecutor = asString(config.orchestratorExecutor, "").trim();
   const dangerouslySkipPermissions = asBoolean(config.dangerouslySkipPermissions, true);
   const explicitAccountProfile = asString(config.accountProfile, "").trim();
 
@@ -515,6 +521,7 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
   };
 
   const buildArgs = (resumeSessionId: string | null, prompt: string, effectiveModel: string) => {
+    const isOrchestrator = isAntigravityOrchestratorModel(effectiveModel);
     const args = ["-p", prompt, "--output-format", "stream-json"];
     if (dangerouslySkipPermissions) {
       args.push("--dangerously-skip-permissions");
@@ -525,13 +532,21 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
     if (effectiveModel && effectiveModel !== DEFAULT_ANTIGRAVITY_LOCAL_MODEL) {
       args.push("--model", effectiveModel);
     }
-    if (effort) {
+    if (effort && !isOrchestrator) {
       args.push("--effort", effort);
     }
-    if (extraArgs.length > 0) {
-      args.push(...extraArgs);
+    const orchestratorResult = isOrchestrator
+      ? applyOrchestratorSettingsArgs(extraArgs, orchestratorPlanner, orchestratorExecutor)
+      : { args: extraArgs, applied: false };
+    if (orchestratorResult.args.length > 0) {
+      args.push(...orchestratorResult.args);
     }
-    return args;
+    return {
+      args,
+      isOrchestrator,
+      skippedEffortForOrchestrator: Boolean(effort && isOrchestrator),
+      orchestratorResult,
+    };
   };
 
   const runAttempt = async (candidate: AntigravityExecutionCandidate, resumeSessionId: string | null) => {
@@ -572,9 +587,21 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
       basePrompt,
     ]);
 
-    const args = buildArgs(resumeSessionId, prompt, candidateModel);
+    const {
+      args,
+      skippedEffortForOrchestrator,
+      orchestratorResult,
+    } = buildArgs(resumeSessionId, prompt, candidateModel);
 
     if (onMeta) {
+      const orchestratorRolesNote = orchestratorResult.applied
+        ? `Orchestrator overrides applied via --settings (${[
+            orchestratorResult.planner ? `planner: ${orchestratorResult.planner}` : "",
+            orchestratorResult.executor ? `executor: ${orchestratorResult.executor}` : "",
+          ]
+            .filter(Boolean)
+            .join(", ")}).`
+        : "";
       await onMeta({
         adapterType: "antigravity_local",
         command: resolvedCommand,
@@ -585,6 +612,10 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
             ? `Active Antigravity pool account: ${accountKey} (${routingMode === "leadership" ? "Liderança / Gemini 4 Argon" : "Worker"}, model: ${candidateModel}).`
             : "",
           dangerouslySkipPermissions ? "Tool approval auto-granted via --dangerously-skip-permissions." : "",
+          orchestratorRolesNote,
+          skippedEffortForOrchestrator
+            ? `Skipped --effort "${effort}" for Orchestrator model "${candidateModel}" (configure effort per role via orchestratorPlanner/orchestratorExecutor).`
+            : "",
           resumeSessionId ? `Resuming conversation ${resumeSessionId}.` : "Starting fresh conversation.",
           instructionsFilePath && instructionsPrefix
             ? `Loaded agent instructions from ${instructionsFilePath} (relative references from ${instructionsDir}).`

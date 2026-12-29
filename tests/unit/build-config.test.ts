@@ -48,6 +48,24 @@ describe("UI build-config mapper", () => {
     expect(result.accountProfile).toBe("account-2");
   });
 
+  it("maps trimmed orchestratorPlanner and orchestratorExecutor settings", () => {
+    const result = buildAntigravityLocalConfig({
+      model: "gemini-pro-orchestrator-neon",
+      orchestratorPlanner: " gemini-4-neon-xhigh ",
+      orchestratorExecutor: " gemini-helium-high ",
+    });
+
+    expect(result.orchestratorPlanner).toBe("gemini-4-neon-xhigh");
+    expect(result.orchestratorExecutor).toBe("gemini-helium-high");
+
+    const emptyResult = buildAntigravityLocalConfig({
+      orchestratorPlanner: "   ",
+      orchestratorExecutor: "",
+    });
+    expect(emptyResult.orchestratorPlanner).toBeUndefined();
+    expect(emptyResult.orchestratorExecutor).toBeUndefined();
+  });
+
   it("maps git_worktree workspace strategy", () => {
     const result = buildAntigravityLocalConfig({
       workspaceStrategyType: "git_worktree",

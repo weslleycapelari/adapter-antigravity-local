@@ -387,4 +387,110 @@ describe("antigravity local execution", () => {
       provider: "antigravity",
     });
   });
+
+  it("passes --settings for Orchestrator planner/executor overrides and skips --effort on Orchestrator models", async () => {
+    const metas: Array<{ commandNotes?: string[]; commandArgs?: string[] }> = [];
+
+    await execute({
+      runId: "run-orchestrator-1",
+      agent: {
+        id: "agent-1",
+        companyId: "company-1",
+        name: "Scientific Verifier",
+        adapterType: "antigravity_local",
+        adapterConfig: {},
+      },
+      runtime: {
+        sessionId: null,
+        sessionParams: null,
+        sessionDisplayId: null,
+        taskKey: null,
+      },
+      config: {
+        command: "agy",
+        model: "gemini-pro-orchestrator-neon",
+        effort: "xhigh",
+        orchestratorPlanner: "gemini-4-neon-xhigh",
+        orchestratorExecutor: "gemini-helium-high",
+      },
+      context: {
+        paperclipWorkspace: {
+          cwd: "/home/user/workspace",
+          source: "project_primary",
+        },
+      },
+      onLog: async () => {},
+      onMeta: async (meta) => {
+        metas.push(meta);
+      },
+    });
+
+    const callArgs = runAdapterExecutionTargetProcess.mock.calls[0] as unknown as [
+      string,
+      unknown,
+      string,
+      string[],
+    ];
+    const cliArgs = callArgs[3];
+
+    expect(cliArgs).toContain("--model");
+    expect(cliArgs[cliArgs.indexOf("--model") + 1]).toBe("gemini-pro-orchestrator-neon");
+    expect(cliArgs).not.toContain("--effort");
+    expect(cliArgs).toContain("--settings");
+    expect(JSON.parse(cliArgs[cliArgs.indexOf("--settings") + 1]!)).toEqual({
+      orchestrator: {
+        planner: "gemini-4-neon-xhigh",
+        executor: "gemini-helium-high",
+      },
+    });
+    expect(metas[0]?.commandNotes?.some((n) => n.includes("Skipped --effort"))).toBe(true);
+    expect(metas[0]?.commandNotes?.some((n) => n.includes("planner: gemini-4-neon-xhigh"))).toBe(true);
+  });
+
+  it("does not inject orchestrator --settings for standalone models", async () => {
+    await execute({
+      runId: "run-standalone-1",
+      agent: {
+        id: "agent-1",
+        companyId: "company-1",
+        name: "Standalone Worker",
+        adapterType: "antigravity_local",
+        adapterConfig: {},
+      },
+      runtime: {
+        sessionId: null,
+        sessionParams: null,
+        sessionDisplayId: null,
+        taskKey: null,
+      },
+      config: {
+        command: "agy",
+        model: "gemini-4-neon-xhigh",
+        effort: "xhigh",
+        orchestratorPlanner: "gemini-4-neon-xhigh",
+        orchestratorExecutor: "gemini-helium-high",
+      },
+      context: {
+        paperclipWorkspace: {
+          cwd: "/home/user/workspace",
+          source: "project_primary",
+        },
+      },
+      onLog: async () => {},
+    });
+
+    const callArgs = runAdapterExecutionTargetProcess.mock.calls[0] as unknown as [
+      string,
+      unknown,
+      string,
+      string[],
+    ];
+    const cliArgs = callArgs[3];
+
+    expect(cliArgs).toContain("--model");
+    expect(cliArgs[cliArgs.indexOf("--model") + 1]).toBe("gemini-4-neon-xhigh");
+    expect(cliArgs).toContain("--effort");
+    expect(cliArgs[cliArgs.indexOf("--effort") + 1]).toBe("xhigh");
+    expect(cliArgs).not.toContain("--settings");
+  });
 });

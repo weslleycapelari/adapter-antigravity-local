@@ -253,4 +253,43 @@ describe("testEnvironment probe pipeline", () => {
     expect(result.checks.some((c) => c.code === "antigravity_api_key_present")).toBe(true);
     expect(result.checks.some((c) => c.code === "antigravity_api_key_missing")).toBe(false);
   });
+
+  it("forwards orchestrator --settings overrides during hello probe when using an Orchestrator model", async () => {
+    runAdapterExecutionTargetProcess.mockResolvedValueOnce({
+      exitCode: 0,
+      signal: null,
+      timedOut: false,
+      stdout: "hello",
+      stderr: "",
+      pid: 555,
+      startedAt: new Date().toISOString(),
+    });
+
+    const result = await testEnvironment({
+      adapterType: "antigravity_local",
+      config: {
+        command: "agy",
+        model: "gemini-pro-orchestrator-neon",
+        orchestratorPlanner: "gemini-4-neon-xhigh",
+        orchestratorExecutor: "gemini-helium-high",
+      },
+      onLog: async () => {},
+    });
+
+    expect(result.status).toBe("pass");
+    const callArgs = runAdapterExecutionTargetProcess.mock.calls[0] as unknown as [
+      string,
+      unknown,
+      string,
+      string[],
+    ];
+    const cliArgs = callArgs[3];
+    expect(cliArgs).toContain("--settings");
+    expect(JSON.parse(cliArgs[cliArgs.indexOf("--settings") + 1]!)).toEqual({
+      orchestrator: {
+        planner: "gemini-4-neon-xhigh",
+        executor: "gemini-helium-high",
+      },
+    });
+  });
 });

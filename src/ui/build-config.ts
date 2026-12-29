@@ -54,6 +54,14 @@ export function buildAntigravityLocalConfig(
     ac.effort = effortValue.trim();
   }
 
+  if (v.orchestratorPlanner && typeof v.orchestratorPlanner === "string" && v.orchestratorPlanner.trim()) {
+    ac.orchestratorPlanner = v.orchestratorPlanner.trim();
+  }
+
+  if (v.orchestratorExecutor && typeof v.orchestratorExecutor === "string" && v.orchestratorExecutor.trim()) {
+    ac.orchestratorExecutor = v.orchestratorExecutor.trim();
+  }
+
   if (v.accountProfile && typeof v.accountProfile === "string") {
     ac.accountProfile = v.accountProfile.trim();
   }

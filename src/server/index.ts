@@ -8,7 +8,15 @@
 
 export { execute } from "./execute.js";
 export { createUsageCheckpointLog, type UsageCheckpointLog } from "./usage-checkpoint.js";
-export { getConfigSchema } from "./config-schema.js";
+export { getConfigSchema, createConfigSchemaProvider } from "./config-schema.js";
+export {
+  isAntigravityOrchestratorModel,
+  buildOrchestratorSettingsPayload,
+  applyOrchestratorSettingsArgs,
+  buildOrchestratorRoleOptions,
+  DEFAULT_ORCHESTRATOR_PLANNER_OPTIONS,
+  DEFAULT_ORCHESTRATOR_EXECUTOR_OPTIONS,
+} from "./orchestrator.js";
 export { listAntigravitySkills, syncAntigravitySkills, resolveAntigravityDesiredSkillNames } from "./skills.js";
 export { testEnvironment } from "./test.js";
 export {
