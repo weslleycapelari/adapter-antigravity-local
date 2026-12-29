@@ -81,6 +81,60 @@ const __moduleDir = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ANTIGRAVITY_TERMINAL_RESULT_GRACE_MS = 1_000;
 const DEFAULT_RATE_LIMIT_COOLDOWN_MS = 60 * 60 * 1000; // 1 hour default cooldown on 429
 
+/**
+ * Conservative inline UTF-8 byte limits for passing a prompt via `-p <prompt>`.
+ * - Windows: `cmd.exe` (.cmd shims) caps command lines at 8,191 chars and `CreateProcess`
+ *   caps at 32,767 UTF-16 code units; switch to stdin at 4 KiB to stay safely below both.
+ * - POSIX / Linux: `MAX_ARG_STRLEN` (`32 * PAGE_SIZE`) caps any single `argv` entry at
+ *   131,072 bytes (128 KiB) on 4 KiB-page kernels; switch to stdin at 64 KiB to leave
+ *   ample headroom (including for SSH/shell wrappers that quote arguments).
+ */
+export const DEFAULT_INLINE_PROMPT_MAX_BYTES_WIN32 = 4 * 1024;
+export const DEFAULT_INLINE_PROMPT_MAX_BYTES_POSIX = 64 * 1024;
+
+function hasConflictingOutputFormat(extraArgs: readonly string[]): boolean {
+  for (let i = 0; i < extraArgs.length; i++) {
+    const arg = extraArgs[i]!;
+    if (arg === "--output-format") {
+      const next = extraArgs[i + 1];
+      if (next && next !== "stream-json") return true;
+    } else if (arg.startsWith("--output-format=")) {
+      if (arg.slice("--output-format=".length) !== "stream-json") return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Determines whether the prompt should be delivered via stdin using
+ * `--input-format stream-json` instead of an inline `-p <prompt>` argv element.
+ */
+export function shouldUseStdinStreamPrompt(
+  prompt: string,
+  extraArgs: readonly string[] = [],
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  if (extraArgs.some((arg) => arg === "--input-format" || arg.startsWith("--input-format="))) {
+    return false;
+  }
+  if (hasConflictingOutputFormat(extraArgs)) {
+    return false;
+  }
+  const maxBytes =
+    platform === "win32"
+      ? DEFAULT_INLINE_PROMPT_MAX_BYTES_WIN32
+      : DEFAULT_INLINE_PROMPT_MAX_BYTES_POSIX;
+  return Buffer.byteLength(prompt, "utf8") >= maxBytes;
+}
+
+/**
+ * Formats a prompt as a single NDJSON `user` message line accepted by
+ * `agy --input-format stream-json --output-format stream-json`.
+ */
+export function formatStreamJsonUserPrompt(prompt: string): string {
+  return `${JSON.stringify({ event: "user", message: { content: prompt } })}\n`;
+}
+
 function hasNonEmptyEnvValue(env: Record<string, unknown>, key: string): boolean {
   const raw = env[key];
   return typeof raw === "string" && raw.trim().length > 0;
@@ -514,8 +568,15 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
     };
   };
 
-  const buildArgs = (resumeSessionId: string | null, prompt: string, effectiveModel: string) => {
-    const args = ["-p", prompt, "--output-format", "stream-json"];
+  const buildArgs = (
+    resumeSessionId: string | null,
+    prompt: string,
+    effectiveModel: string,
+    useStdinStream = false,
+  ) => {
+    const args = useStdinStream
+      ? ["--input-format", "stream-json", "--output-format", "stream-json"]
+      : ["-p", prompt, "--output-format", "stream-json"];
     if (dangerouslySkipPermissions) {
       args.push("--dangerously-skip-permissions");
     }
@@ -572,7 +633,9 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
       basePrompt,
     ]);
 
-    const args = buildArgs(resumeSessionId, prompt, candidateModel);
+    const useStdinStream = shouldUseStdinStreamPrompt(prompt, extraArgs);
+    const args = buildArgs(resumeSessionId, prompt, candidateModel, useStdinStream);
+    const promptStdin = useStdinStream ? formatStreamJsonUserPrompt(prompt) : undefined;
 
     if (onMeta) {
       await onMeta({
@@ -580,7 +643,9 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
         command: resolvedCommand,
         cwd: effectiveExecutionCwd,
         commandNotes: [
-          "Prompt is passed via agy -p with --output-format stream-json.",
+          useStdinStream
+            ? `Prompt (${prompt.length} chars) is passed via stdin (--input-format stream-json) with --output-format stream-json.`
+            : "Prompt is passed via agy -p with --output-format stream-json.",
           accountKey !== "default"
             ? `Active Antigravity pool account: ${accountKey} (${routingMode === "leadership" ? "Liderança / Gemini 4 Argon" : "Worker"}, model: ${candidateModel}).`
             : "",
@@ -624,6 +689,7 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
       onProcessStopped: providerStop.beginInvocation(),
       cwd,
       env: invocationRuntimeEnv,
+      ...(promptStdin !== undefined ? { stdin: promptStdin } : {}),
       timeoutSec,
       graceSec,
       onSpawn,
