@@ -121,6 +121,13 @@ if (typeof serverAdapter.execute !== "function") {
 if (typeof serverAdapter.testEnvironment !== "function") {
   throw new Error("Missing testEnvironment method on serverAdapter");
 }
+if (typeof serverAdapter.getConfigSchema !== "function") {
+  throw new Error("Missing getConfigSchema method on serverAdapter");
+}
+const configSchema = await serverAdapter.getConfigSchema();
+if (!Array.isArray(configSchema?.fields) || !configSchema.fields.some(f => f.key === "orchestratorPlanner")) {
+  throw new Error("Missing orchestratorPlanner field in getConfigSchema()");
+}
 if (serverAdapter.supportsLocalAgentJwt !== true) {
   throw new Error("Missing supportsLocalAgentJwt on serverAdapter");
 }

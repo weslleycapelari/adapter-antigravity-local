@@ -7,7 +7,7 @@
  */
 
 import { type ServerAdapterModule } from "@paperclipai/adapter-utils";
-import { execute, testEnvironment } from "./server/index.js";
+import { createConfigSchemaProvider, execute, testEnvironment } from "./server/index.js";
 import {
   DEFAULT_ANTIGRAVITY_LOCAL_MODEL,
   DEFAULT_LEADERSHIP_ARGON_MODEL,
@@ -119,7 +119,9 @@ Core fields:
 - instructionsFilePath (string, optional): absolute path to markdown instructions file prepended to prompt
 - promptTemplate (string, optional): run prompt template
 - model (string, optional): model id (e.g. inherit, pro, flash, flash_lite, claude-opus-5-5-high). Defaults to inherit.
-- effort (string, optional): reasoning effort (low|medium|high|xhigh|max)
+- effort (string, optional): reasoning effort (low|medium|high|xhigh|max) for standalone models (ignored on Orchestrator models)
+- orchestratorPlanner (string, optional): Orchestrator planner model ID or label (e.g. "gemini-4-neon-xhigh"), passed via \`--settings\` when an Orchestrator model is selected
+- orchestratorExecutor (string, optional): Orchestrator executor model ID or label (e.g. "gemini-helium-high"), passed via \`--settings\` when an Orchestrator model is selected
 - command (string, optional): defaults to "agy"
 - accountProfile (string, optional): profile key for multi-account pool routing (e.g. "account-1", "account-2")
 - dangerouslySkipPermissions (boolean, optional): auto-grant tool execution permissions (defaults to true)
@@ -147,6 +149,7 @@ export function createServerAdapter(): ServerAdapterModule {
     execute,
     testEnvironment,
     models,
+    getConfigSchema: createConfigSchemaProvider(),
     supportsLocalAgentJwt: true,
     supportsInstructionsBundle: true,
     instructionsPathKey: "instructionsFilePath",

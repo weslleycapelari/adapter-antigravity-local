@@ -80,7 +80,9 @@ When configuring a Paperclip Agent, the following options are available:
 | --- | --- | --- | --- |
 | `command` | `string` | Antigravity executable path or command name. | `"agy"` |
 | `model` | `string` | Model identifier (e.g., `gemini-4-argon-high`, `claude-opus-5-5-high`). | `"inherit"` |
-| `effort` | `string` | Reasoning effort: `low`, `medium`, `high`, `xhigh`, `max`. | `""` |
+| `effort` | `string` | Reasoning effort: `low`, `medium`, `high`, `xhigh`, `max` (standalone models only; skipped for Orchestrator models). | `""` |
+| `orchestratorPlanner` | `string` | Planner model ID or label for Orchestrator mode (e.g., `gemini-4-neon-xhigh`), passed via `--settings`. | `""` |
+| `orchestratorExecutor` | `string` | Executor model ID or label for Orchestrator mode (e.g., `gemini-helium-high`), passed via `--settings`. | `""` |
 | `accountProfile` | `string` | Target account profile for multi-account pool routing (`account-1`, `account-2`). | `""` |
 | `dangerouslySkipPermissions` | `boolean` | Auto-approves tool executions in headless runs. | `true` |
 | `cwd` | `string` | Absolute working directory fallback. | `process.cwd()` |

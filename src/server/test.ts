@@ -32,6 +32,10 @@ import {
 } from "@paperclipai/adapter-utils/execution-target";
 import { DEFAULT_ANTIGRAVITY_LOCAL_MODEL, SANDBOX_INSTALL_COMMAND } from "../index.js";
 import {
+  applyOrchestratorSettingsArgs,
+  isAntigravityOrchestratorModel,
+} from "./orchestrator.js";
+import {
   detectAntigravityAuthRequired,
   detectAntigravityQuotaExhausted,
   isAntigravityRateLimited,
@@ -202,6 +206,13 @@ async function performHelloTelemetryProbe(
     return asStringArray(config.args);
   })();
 
+  const model = asString(config.model, DEFAULT_ANTIGRAVITY_LOCAL_MODEL).trim();
+  const orchestratorPlanner = asString(config.orchestratorPlanner, "").trim();
+  const orchestratorExecutor = asString(config.orchestratorExecutor, "").trim();
+  const effectiveExtraArgs = isAntigravityOrchestratorModel(model)
+    ? applyOrchestratorSettingsArgs(extraArgs, orchestratorPlanner, orchestratorExecutor).args
+    : extraArgs;
+
   const args = [
     "-p",
     "Respond with hello.",
@@ -212,8 +223,8 @@ async function performHelloTelemetryProbe(
   if (sandbox) {
     args.push("--sandbox");
   }
-  if (extraArgs.length > 0) {
-    args.push(...extraArgs);
+  if (effectiveExtraArgs.length > 0) {
+    args.push(...effectiveExtraArgs);
   }
 
   const probe = await runAdapterExecutionTargetProcess(
